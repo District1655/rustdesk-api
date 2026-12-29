@@ -30,6 +30,7 @@ type Admin struct {
 	HelloFile       string `mapstructure:"hello-file"`
 	IdServerPort    int    `mapstructure:"id-server-port"`
 	RelayServerPort int    `mapstructure:"relay-server-port"`
+	RestrictPrivate bool   `mapstructure:"restrict-private"`
 }
 type Config struct {
 	Lang       string `mapstructure:"lang"`

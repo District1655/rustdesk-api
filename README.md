@@ -9,6 +9,21 @@
 > - 支持登录 token 永不过期：配置中的 `app.token-expire` 与 `jwt.expire-duration` 设为 `0s` 或负数即永久有效（默认已改为 `0s`）。
 > - 永不过期模式下，新签发的 JWT 不带 `exp`，同时兼容旧版本已签发但已到期的 token（仍会校验签名），数据库中的 `expired_at` 也不再强制拦截。
 > - 需要原来的 7 天过期行为时，把 `token-expire` 和 `expire-duration` 改回 `168h` 即可。
+> - 默认关闭 Web 客户端：`app.web-client: 0`（可用环境变量 `RUSTDESK_API_APP_WEB_CLIENT=0/1` 覆盖）。
+> - `/api/admin` 默认限制为回环 / 局域网 / Tailscale（100.64.0.0/10）访问：`admin.restrict-private: true`。通过 Lucky 等反代进入的公网请求会按 `X-Forwarded-For` 最右侧真实客户端 IP 判断并返回 HTTP 403；管理后台请走内网或 Tailscale。
+> - 提供 `scripts/token_admin.py` 用于查看和吊销数据库中的登录 token（不输出 token 明文）；JWT 密钥泄露时需同时轮换 `RUSTDESK_JWT_KEY` 并重启服务。
+> - 注意：RustDesk 的 `hbbs` 不读取 `MUST_LOGIN` 环境变量，强制登录需在 hbbs 启动参数中传入 `--must-login Y`（见下方部署说明）。
+
+### 部署补充（强制登录）
+
+`lejianwen/rustdesk-server-s6` 镜像的 `/etc/s6-overlay/s6-rc.d/hbbs/run` 默认没有把 `MUST_LOGIN` 传给 hbbs，需在镜像中补上：
+
+```sh
+[ "${MUST_LOGIN}" = "1" ] && PARAMS="$PARAMS --must-login Y"
+/usr/bin/hbbs -r $RELAY $PARAMS
+```
+
+否则仅设置 compose 里的 `MUST_LOGIN=1` 不会生效。可通过 `printf "ml " | nc 127.0.0.1 21115` 查看当前 `MUST_LOGIN` 状态。
 
 
 <div align=center>
