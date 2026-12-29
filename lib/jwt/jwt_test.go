@@ -84,8 +84,22 @@ func TestNeverExpireToken(t *testing.T) {
 	if err := json.Unmarshal(payload, &claims); err != nil {
 		t.Fatal("token payload解析失败", err)
 	}
-	if _, ok := claims["exp"]; ok {
-		t.Fatal("永不过期 token 不应包含 exp")
+	if _, ok := claims["exp"]; !ok {
+		t.Fatal("永不过期 token 必须包含远期 exp 以兼容 hbbs MUST_LOGIN")
+	}
+	exp, ok := claims["exp"].(float64)
+	if !ok {
+		t.Fatal("exp 类型错误")
+	}
+	if int64(exp) < time.Now().Add(50*365*24*time.Hour).Unix() {
+		t.Fatalf("永不过期 token 的 exp 过近: %v", exp)
+	}
+	// 模拟 hbbs 的默认 JWT 校验（要求 exp 存在且未过期）。
+	var hbbsClaims UserClaims
+	if _, err := jwtlib.ParseWithClaims(token, &hbbsClaims, func(t *jwtlib.Token) (interface{}, error) {
+		return []byte("test-key"), nil
+	}); err != nil {
+		t.Fatalf("hbbs 兼容校验失败: %v", err)
 	}
 	uid, err := jwtService.ParseToken(token)
 	if err != nil || uid != 42 {

@@ -11,6 +11,10 @@ type Jwt struct {
 	TokenExpireDuration time.Duration
 }
 
+// hbbs 在 MUST_LOGIN=Y 时会校验 JWT 的 exp 字段（jsonwebtoken Claims 要求 exp 必填且未过期），
+// 因此永不过期 token 仍写入一个 100 年后的 exp 以满足 hbbs；API 侧永不过期模式忽略 exp 校验。
+const neverExpireExpiry = 100 * 365 * 24 * time.Hour
+
 type UserClaims struct {
 	UserId uint `json:"user_id"`
 	jwt.RegisteredClaims
@@ -38,6 +42,10 @@ func (s *Jwt) GenerateToken(userId uint) string {
 	}
 	if !s.NeverExpire() {
 		claims.ExpiresAt = jwt.NewNumericDate(time.Now().Add(s.TokenExpireDuration))
+	} else {
+		// hbbs 的 verify_token 会解码 exp 并判断 exp > now，缺少 exp 会报
+		// "Token error, please log out and log back in!"，这里给一个实际上的远期时间。
+		claims.ExpiresAt = jwt.NewNumericDate(time.Now().Add(neverExpireExpiry))
 	}
 	t := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 	token, err := t.SignedString(s.Key)

@@ -7,7 +7,7 @@
 > **本仓库改动（基于上游 v2.6.29）**
 >
 > - 支持登录 token 永不过期：配置中的 `app.token-expire` 与 `jwt.expire-duration` 设为 `0s` 或负数即永久有效（默认已改为 `0s`）。
-> - 永不过期模式下，新签发的 JWT 不带 `exp`，同时兼容旧版本已签发但已到期的 token（仍会校验签名），数据库中的 `expired_at` 也不再强制拦截。
+> - 永不过期模式下，JWT 仍携带一个 100 年后的 `exp`（为了兼容 hbbs 在 `MUST_LOGIN=Y` 时必须校验 `exp` 的逻辑，缺少 `exp` 会报 `Token error, please log out and log back in!`）；API 侧解析时忽略 `exp` 校验，并兼容旧版本已签发但已到期的 token（仍会校验签名），数据库中的 `expired_at` 也不再强制拦截。
 > - 需要原来的 7 天过期行为时，把 `token-expire` 和 `expire-duration` 改回 `168h` 即可。
 > - 默认关闭 Web 客户端：`app.web-client: 0`（可用环境变量 `RUSTDESK_API_APP_WEB_CLIENT=0/1` 覆盖）。
 > - `/api/admin` 与管理后台静态页 `/_admin` 默认限制为回环 / 局域网 / Tailscale（100.64.0.0/10）访问：`admin.restrict-private: true`。通过 Lucky 等反代进入的公网请求会按 `X-Forwarded-For` 最右侧真实客户端 IP 判断并返回 HTTP 403；管理后台请走内网或 Tailscale。
