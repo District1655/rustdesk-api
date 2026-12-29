@@ -1,9 +1,14 @@
 package jwt
 
 import (
+	"encoding/base64"
+	"encoding/json"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
+
+	jwtlib "github.com/golang-jwt/jwt/v5"
 )
 
 var pk = `-----BEGIN RSA PRIVATE KEY-----
@@ -58,6 +63,53 @@ func TestParseToken(t *testing.T) {
 	}
 	if uid != 999 {
 		t.Fatal("token解析失败")
+	}
+}
+
+func TestNeverExpireToken(t *testing.T) {
+	jwtService := NewJwt("test-key", 0)
+	token := jwtService.GenerateToken(42)
+	if token == "" {
+		t.Fatal("token生成失败")
+	}
+	parts := strings.Split(token, ".")
+	if len(parts) != 3 {
+		t.Fatal("token格式错误")
+	}
+	payload, err := base64.RawURLEncoding.DecodeString(parts[1])
+	if err != nil {
+		t.Fatal("token payload解析失败", err)
+	}
+	var claims map[string]interface{}
+	if err := json.Unmarshal(payload, &claims); err != nil {
+		t.Fatal("token payload解析失败", err)
+	}
+	if _, ok := claims["exp"]; ok {
+		t.Fatal("永不过期 token 不应包含 exp")
+	}
+	uid, err := jwtService.ParseToken(token)
+	if err != nil || uid != 42 {
+		t.Fatalf("永不过期 token 解析失败: uid=%d err=%v", uid, err)
+	}
+}
+
+func TestNeverExpireAcceptsLegacyExpiredToken(t *testing.T) {
+	key := "test-key"
+	legacy, err := jwtlib.NewWithClaims(jwtlib.SigningMethodHS256, UserClaims{
+		UserId: 7,
+		RegisteredClaims: jwtlib.RegisteredClaims{
+			ExpiresAt: jwtlib.NewNumericDate(time.Now().Add(-time.Hour)),
+		},
+	}).SignedString([]byte(key))
+	if err != nil {
+		t.Fatal("构造过期 token 失败", err)
+	}
+	if _, err := NewJwt(key, time.Hour).ParseToken(legacy); err == nil {
+		t.Fatal("正常模式下过期的 token 应该被拒绝")
+	}
+	uid, err := NewJwt(key, 0).ParseToken(legacy)
+	if err != nil || uid != 7 {
+		t.Fatalf("永不过期模式下应兼容已过期旧 token: uid=%d err=%v", uid, err)
 	}
 }
 

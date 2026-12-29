@@ -23,18 +23,23 @@ func NewJwt(key string, tokenExpireDuration time.Duration) *Jwt {
 	}
 }
 
+// NeverExpire 0 或负数表示 token 永不过期
+func (s *Jwt) NeverExpire() bool {
+	return s.TokenExpireDuration <= 0
+}
+
 func (s *Jwt) GenerateToken(userId uint) string {
 	if len(s.Key) == 0 {
 		fmt.Println("jwt key is nil")
 		return ""
 	}
-	t := jwt.NewWithClaims(jwt.SigningMethodHS256,
-		UserClaims{
-			UserId: userId,
-			RegisteredClaims: jwt.RegisteredClaims{
-				ExpiresAt: jwt.NewNumericDate(time.Now().Add(s.TokenExpireDuration)),
-			},
-		})
+	claims := UserClaims{
+		UserId: userId,
+	}
+	if !s.NeverExpire() {
+		claims.ExpiresAt = jwt.NewNumericDate(time.Now().Add(s.TokenExpireDuration))
+	}
+	t := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 	token, err := t.SignedString(s.Key)
 	if err != nil {
 		fmt.Printf("jwt token generate error: %v", err)
@@ -44,9 +49,14 @@ func (s *Jwt) GenerateToken(userId uint) string {
 }
 
 func (s *Jwt) ParseToken(tokenString string) (uint, error) {
+	opts := make([]jwt.ParserOption, 0, 1)
+	if s.NeverExpire() {
+		// 永不过期模式：仍然校验签名，但忽略旧 token 里已到期的 exp
+		opts = append(opts, jwt.WithoutClaimsValidation())
+	}
 	token, err := jwt.ParseWithClaims(tokenString, &UserClaims{}, func(token *jwt.Token) (interface{}, error) {
 		return s.Key, nil
-	})
+	}, opts...)
 	if err != nil {
 		return 0, err
 	}

@@ -4,6 +4,12 @@
 
 本项目使用 Go 实现了 RustDesk 的 API，并包含了 Web Admin 和 Web 客户端。
 
+> **本仓库改动（基于上游 v2.6.29）**
+>
+> - 支持登录 token 永不过期：配置中的 `app.token-expire` 与 `jwt.expire-duration` 设为 `0s` 或负数即永久有效（默认已改为 `0s`）。
+> - 永不过期模式下，新签发的 JWT 不带 `exp`，同时兼容旧版本已签发但已到期的 token（仍会校验签名），数据库中的 `expired_at` 也不再强制拦截。
+> - 需要原来的 7 天过期行为时，把 `token-expire` 和 `expire-duration` 改回 `168h` 即可。
+
 
 <div align=center>
 <img src="https://img.shields.io/badge/golang-1.22-blue"/>

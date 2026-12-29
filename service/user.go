@@ -70,6 +70,11 @@ func (us *UserService) InfoByUsernamePassword(username, password string) *model.
 	return u
 }
 
+// TokenNeverExpire 登录 token 是否永不过期（token-expire <= 0）
+func (us *UserService) TokenNeverExpire() bool {
+	return Config.App.TokenExpire <= 0
+}
+
 // InfoByAccesstoken 根据accesstoken取用户信息
 func (us *UserService) InfoByAccessToken(token string) (*model.User, *model.UserToken) {
 	u := &model.User{}
@@ -78,7 +83,7 @@ func (us *UserService) InfoByAccessToken(token string) (*model.User, *model.User
 	if ut.Id == 0 {
 		return u, ut
 	}
-	if ut.ExpiredAt < time.Now().Unix() {
+	if !us.TokenNeverExpire() && ut.ExpiredAt < time.Now().Unix() {
 		return u, ut
 	}
 	DB.Where("id = ?", ut.UserId).First(u)
@@ -488,12 +493,10 @@ func (us *UserService) getAdminUserCount() int64 {
 
 // UserTokenExpireTimestamp 生成用户token过期时间
 func (us *UserService) UserTokenExpireTimestamp() int64 {
-	exp := Config.App.TokenExpire
-	if exp == 0 {
-		//默认七天
-		exp = 604800
+	if us.TokenNeverExpire() {
+		return 0
 	}
-	return time.Now().Add(exp).Unix()
+	return time.Now().Add(Config.App.TokenExpire).Unix()
 }
 
 func (us *UserService) RefreshAccessToken(ut *model.UserToken) {
@@ -502,6 +505,9 @@ func (us *UserService) RefreshAccessToken(ut *model.UserToken) {
 }
 
 func (us *UserService) AutoRefreshAccessToken(ut *model.UserToken) {
+	if us.TokenNeverExpire() {
+		return
+	}
 	if ut.ExpiredAt-time.Now().Unix() < Config.App.TokenExpire.Milliseconds()/3000 {
 		us.RefreshAccessToken(ut)
 	}
