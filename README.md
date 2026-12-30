@@ -11,6 +11,7 @@
 > - 需要原来的 7 天过期行为时，把 `token-expire` 和 `expire-duration` 改回 `168h` 即可。
 > - 默认关闭 Web 客户端：`app.web-client: 0`（可用环境变量 `RUSTDESK_API_APP_WEB_CLIENT=0/1` 覆盖）。
 > - `/api/admin` 与管理后台静态页 `/_admin` 默认限制为回环 / 局域网 / Tailscale（100.64.0.0/10）访问：`admin.restrict-private: true`。通过 Lucky 等反代进入的公网请求会按 `X-Forwarded-For` 最右侧真实客户端 IP 判断并返回 HTTP 403；管理后台请走内网或 Tailscale。
+> - 支持通过心跳下发客户端策略配置：在服务端 `data/strategy.json`（可用环境变量 `RUSTDESK_API_STRATEGY_FILE` 覆盖路径）中按设备 ID 配置 `config_options`，`/api/heartbeat` 会返回 `strategy` 与 `modified_at`，客户端应用后写回本地配置（例如 `{"505737006":{"config_options":{"av1-test":"N"}}}`；也支持 `"default"` 作为兜底）。
 > - 提供 `scripts/token_admin.py` 用于查看和吊销数据库中的登录 token（不输出 token 明文）；JWT 密钥泄露时需同时轮换 `RUSTDESK_JWT_KEY` 并重启服务。
 > - 注意：RustDesk 的 `hbbs` 不读取 `MUST_LOGIN` 环境变量，强制登录需在 hbbs 启动参数中传入 `--must-login Y`（见下方部署说明）。
 
