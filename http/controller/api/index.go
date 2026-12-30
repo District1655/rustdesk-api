@@ -50,16 +50,19 @@ func (i *Index) Heartbeat(c *gin.Context) {
 		return
 	}
 	peer := service.AllService.PeerService.FindById(info.Id)
-	if peer == nil || peer.RowId == 0 {
-		c.JSON(http.StatusOK, gin.H{})
-		return
+	if peer != nil && peer.RowId != 0 {
+		//如果在40s以内则不更新
+		if time.Now().Unix()-peer.LastOnlineTime >= 30 {
+			upp := &model.Peer{RowId: peer.RowId, LastOnlineTime: time.Now().Unix(), LastOnlineIp: c.ClientIP()}
+			service.AllService.PeerService.Update(upp)
+		}
 	}
-	//如果在40s以内则不更新
-	if time.Now().Unix()-peer.LastOnlineTime >= 30 {
-		upp := &model.Peer{RowId: peer.RowId, LastOnlineTime: time.Now().Unix(), LastOnlineIp: c.ClientIP()}
-		service.AllService.PeerService.Update(upp)
+	resp := gin.H{}
+	if strategy, modifiedAt := GetStrategyForPeer(info.Id); strategy != nil && info.ModifiedAt != modifiedAt {
+		resp["strategy"] = strategy
+		resp["modified_at"] = modifiedAt
 	}
-	c.JSON(http.StatusOK, gin.H{})
+	c.JSON(http.StatusOK, resp)
 }
 
 // Version 版本
